@@ -1,0 +1,21 @@
+# Kubernetes kubeconfig and sensitive files
+*kubeconfig*.yaml
+*.kube/config
+# Local scripts that may contain env or secrets
+*.env
+.env*
+# macOS
+.DS_Store
+# Windows
+Thumbs.db
+# Node/JS common ignores
+node_modules/
+dist/
+build/
+# Logs
+*.log
+logs/
+# App-specific ignores
+.vscode/
+.idea/
+config.js

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Large File Editor • Codex Web Designer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <header class="gradient-bg text-white shadow-lg">
+    <div class="max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <i class="fas fa-file-code text-2xl"></i>
+        <div>
+          <h1 class="text-2xl font-bold">Large File Editor</h1>
+          <p class="text-sm text-indigo-200">Read and edit large GitHub files (bypasses MCP size limits)</p>
+        </div>
+      </div>
+      <a href="/" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg">Back to Chat</a>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 py-8">
+    <div class="bg-white rounded-2xl shadow-xl p-6 space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Owner</label>
+          <input id="owner" class="mt-1 w-full border rounded-lg px-3 py-2" placeholder="e.g. kittoe99" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Repo</label>
+          <input id="repo" class="mt-1 w-full border rounded-lg px-3 py-2" placeholder="e.g. codex" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Branch/Ref</label>
+          <input id="ref" class="mt-1 w-full border rounded-lg px-3 py-2" placeholder="main" value="main" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Path</label>
+          <input id="path" class="mt-1 w-full border rounded-lg px-3 py-2" placeholder="index.html" />
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <button id="loadBtn" class="gradient-bg text-white px-5 py-2 rounded-lg shadow">
+          <i class="fas fa-download mr-2"></i>Load File
+        </button>
+        <span id="status" class="text-sm text-gray-600"></span>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-medium text-gray-700">Live Preview</h3>
+          <div class="flex items-center space-x-2">
+            <select id="viewportSelect" class="border rounded-lg px-2 py-1 text-sm">
+              <option value="responsive">Responsive</option>
+              <option value="desktop">Desktop</option>
+              <option value="tablet">Tablet</option>
+              <option value="mobile">Mobile</option>
+            </select>
+            <label class="inline-flex items-center text-sm text-gray-600">
+              <input id="autoPreview" type="checkbox" class="mr-2" checked />
+              Auto
+            </label>
+            <label class="inline-flex items-center text-sm text-gray-600" title="Enable element selection in the preview">
+              <input id="enableSelector" type="checkbox" class="mr-2" checked />
+              Select
+            </label>
+            <button id="refreshPreview" class="px-3 py-1 rounded bg-gray-200 hover:bg-gray-300 text-sm">Refresh</button>
+            <button id="testSelector" class="px-3 py-1 rounded bg-green-500 hover:bg-green-600 text-white text-sm">Test Selector</button>
+          </div>
+        </div>
+        <div id="previewViewportWrapper" class="border rounded-xl bg-white overflow-hidden mx-auto w-full relative">
+          <iframe id="livePreview" class="w-full h-[550px] bg-white" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock allow-same-origin"></iframe>
+          <div id="selectorStatus" class="hidden absolute bottom-3 right-3 bg-indigo-600 text-white text-xs px-2 py-1 rounded shadow">
+            Selection ON
+          </div>
+        </div>
+        <div id="previewNote" class="text-xs text-gray-500">Preview renders HTML content from the editor or generated code.</div>
+      </div>
+
+      <details id="fileContentSection" class="mt-6 bg-white border-2 border-indigo-200 rounded-xl shadow-lg" open>
+        <summary class="cursor-pointer select-none px-4 py-3 flex items-center justify-between bg-gradient-to-r from-indigo-50 to-purple-50">
+          <div class="flex items-center gap-2">
+            <i class="fas fa-file-code text-indigo-600"></i>
+            <span class="text-sm font-semibold text-gray-800">File Content (Editable)</span>
+            <span class="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded">Live Preview Source</span>
+          </div>
+          <span class="text-gray-500 text-xs">AI edits update here in real-time</span>
+        </summary>
+        <div class="p-4 space-y-4 bg-gray-50">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-sm font-medium text-gray-700">HTML Code</label>
+              <div class="flex gap-2 items-center">
+                <div id="pendingEditsBar" class="hidden mr-3 flex items-center gap-2">
+                  <span class="text-xs text-blue-700 bg-blue-100 px-2 py-1 rounded">Pending edits</span>
+                  <button id="applyPendingEditsBtn" class="text-xs bg-green-600 text-white px-3 py-1 rounded flex items-center gap-1">
+                    <i class="fas fa-check"></i> Apply Edits
+                  </button>
+                  <button id="discardPendingEditsBtn" class="text-xs bg-gray-300 text-gray-800 px-3 py-1 rounded">Discard</button>
+                </div>
+                <button id="formatCode" class="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                  <i class="fas fa-magic"></i> Format
+                </button>
+                <button id="copyFullCode" class="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                  <i class="fas fa-copy"></i> Copy All
+                </button>
+              </div>
+            </div>
+            <textarea id="content" class="mt-1 w-full border-2 border-indigo-200 rounded-lg px-3 py-2 font-mono text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" rows="22" placeholder="File will load here..."></textarea>
+            <p class="text-xs text-gray-500 mt-2">💡 AI edits are applied here automatically. Review changes before committing to GitHub.</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Commit Message</label>
+              <input id="message" class="mt-1 w-full border rounded-lg px-3 py-2" placeholder="chore: update file" />
+            </div>
+            <div class="flex items-end">
+              <button id="saveBtn" class="gradient-bg text-white px-5 py-2 rounded-lg shadow w-full">
+                <i class="fas fa-upload mr-2"></i>Save to GitHub
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- AI Element Editor & Chat Interface -->
+    <div class="bg-white rounded-2xl shadow-xl mt-6 overflow-hidden">
+      <div class="bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center">
+              <i class="fas fa-robot mr-2"></i>
+              AI Element Editor
+              <span id="selectedElementTag" class="hidden ml-3 bg-white/20 text-white text-xs px-2 py-1 rounded"></span>
+            </h2>
+            <p class="text-sm text-indigo-100 mt-1">Select an element or edit the entire file with AI</p>
+          </div>
+          <button id="closeSelectedPanel" class="hidden text-white hover:text-gray-200 text-xl">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Selected Element Code (shown when element is selected) -->
+      <div id="selectedElementCodeSection" class="hidden border-b border-gray-200 bg-gray-50 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-sm font-medium text-gray-700 flex items-center gap-2">
+            <i class="fas fa-code text-indigo-600"></i>
+            Selected Element Code
+          </label>
+          <button id="copyElementCode" class="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+            <i class="fas fa-copy"></i> Copy
+          </button>
+        </div>
+        <textarea id="selectedElementCode" class="w-full border rounded-lg px-3 py-2 font-mono text-xs bg-white" rows="6" readonly></textarea>
+      </div>
+
+      <!-- Chat Messages -->
+      <div id="chatMessages" class="p-6 space-y-4 max-h-96 overflow-y-auto bg-gray-50">
+        <div class="flex items-start space-x-3">
+          <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center">
+            <i class="fas fa-robot text-white text-sm"></i>
+          </div>
+          <div class="flex-1 bg-white rounded-lg rounded-tl-none p-3 shadow-sm">
+            <p class="text-sm text-gray-800"><strong>Instructions:</strong> Load a file, then select an element in the preview or type commands to edit the entire file. <strong>Tip:</strong> Select an element to see its code and edit it precisely!</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Edit Input -->
+      <div class="border-t border-gray-200 p-4 bg-white space-y-3">
+        <form id="chatForm" class="flex space-x-3">
+          <input 
+            type="text" 
+            id="chatInput" 
+            placeholder="e.g., 'make it blue', 'add padding', or 'fix the header'..."
+            class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            autocomplete="off"
+          />
+          <button 
+            type="submit" 
+            id="chatSendBtn"
+            class="gradient-bg text-white px-6 py-3 rounded-lg hover:opacity-90 transition-all flex items-center space-x-2 font-medium shadow"
+          >
+            <span>Edit with AI</span>
+            <i class="fas fa-wand-magic-sparkles"></i>
+          </button>
+        </form>
+        
+        <!-- Commit Section -->
+        <div class="pt-3 border-t border-gray-200">
+          <div class="flex gap-2">
+            <input 
+              type="text" 
+              id="commitMessage" 
+              placeholder="Commit message (e.g., 'Updated hero section')"
+              class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+            />
+            <button 
+              id="commitChanges"
+              class="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
+            >
+              <i class="fas fa-upload"></i>
+              Commit to GitHub
+            </button>
+          </div>
+          <p class="text-xs text-gray-500 mt-2">💡 Make edits, then commit all changes to GitHub</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <style>
+    .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .gjs-comp-selected { 
+      outline: 3px solid #3b82f6 !important; 
+      outline-offset: 0px;
+      position: relative;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1) !important;
+    }
+    .gjs-comp-hover { 
+      outline: 2px dashed #8b5cf6 !important; 
+      outline-offset: 0px;
+      cursor: pointer;
+      background-color: rgba(139, 92, 246, 0.05) !important;
+    }
+    .gjs-selection-box {
+      position: fixed;
+      background: white;
+      border: 2px solid #3b82f6;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      z-index: 100000;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(59, 130, 246, 0.1);
+      min-width: 120px;
+    }
+    .gjs-selection-box-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .gjs-selection-box-tag {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      color: white;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 11px;
+      font-family: 'Courier New', monospace;
+    }
+    .gjs-selection-box-info {
+      font-size: 11px;
+      color: #6b7280;
+      font-family: 'Courier New', monospace;
+    }
+    .gjs-selection-box-label {
+      font-size: 10px;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+    }
+    .gjs-floating-prompt {
+      position: fixed;
+      background: white;
+      border: 2px solid #8b5cf6;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+      z-index: 999999 !important;
+      min-width: 320px;
+      max-width: 400px;
+      display: block !important;
+      visibility: visible !important;
+    }
+    .gjs-floating-prompt-header {
+      font-size: 11px;
+      font-weight: 600;
+      color: #8b5cf6;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gjs-floating-prompt-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .gjs-floating-prompt-input:focus {
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+    }
+    .gjs-floating-prompt-btn {
+      margin-top: 8px;
+      width: 100%;
+      padding: 8px;
+      background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .gjs-floating-prompt-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+    }
+    .gjs-floating-prompt-btn:active {
+      transform: translateY(0);
+    }
+    .gjs-selection-handle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: #3b82f6;
+      border: 2px solid white;
+      border-radius: 50%;
+      z-index: 10001;
+      pointer-events: none;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    .gjs-selection-handle.tl { top: -4px; left: -4px; }
+    .gjs-selection-handle.tr { top: -4px; right: -4px; }
+    .gjs-selection-handle.bl { bottom: -4px; left: -4px; }
+    .gjs-selection-handle.br { bottom: -4px; right: -4px; }
+    #chatMessages::-webkit-scrollbar { width: 8px; }
+    #chatMessages::-webkit-scrollbar-track { background: #f1f1f1; }
+    #chatMessages::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+    #chatMessages::-webkit-scrollbar-thumb:hover { background: #555; }
+    .ai-generating {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 12px 0;
+      box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    .ai-generating-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .ai-generating-icon {
+      width: 32px;
+      height: 32px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: rotate-icon 2s linear infinite;
+    }
+    .ai-generating-icon i {
+      color: white;
+      font-size: 16px;
+    }
+    .ai-generating-text {
+      flex: 1;
+    }
+    .ai-generating-title {
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+    .ai-generating-subtitle {
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 12px;
+    }
+    .ai-progress-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .ai-progress-fill {
+      height: 100%;
+      background: white;
+      border-radius: 2px;
+      animation: progress-slide 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2); }
+      50% { box-shadow: 0 4px 24px rgba(102, 126, 234, 0.4); }
+    }
+    @keyframes rotate-icon {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes progress-slide {
+      0% { transform: translateX(-100%); width: 30%; }
+      50% { width: 70%; }
+      100% { transform: translateX(400%); width: 30%; }
+    }
+    .typing-indicator { display: inline-block; }
+    .typing-indicator span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: #667eea;
+      margin: 0 2px;
+      animation: typing 1.4s infinite;
+    }
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typing {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.7; }
+      30% { transform: translateY(-8px); opacity: 1; }
+    }
+  </style>
+
+  <script src="large-file.js?v=30"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "codex-web-designer",
+  "version": "1.0.0",
+  "description": "Codex Web Designer - Autonomous website design and development agent",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@openai/agents": "^0.1.0",
+    "cors": "^2.8.5",
+    "express": "^4.18.2"
+  }
+}
